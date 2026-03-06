@@ -10,7 +10,9 @@ router = APIRouter(prefix="/jobs", tags=["Jobs"])
 async def list_jobs(
     page: int | None = Query(None),
     page_size: int | None = Query(None),
-    work_status: str | None = Query(None, description="Filter by work status"),
+    work_status: str | None = Query(None, description="Filter by work status: scheduled, in progress, complete, needs scheduling, unfinished"),
+    customer_id: str | None = Query(None, description="Filter by customer ID"),
+    employee_id: str | None = Query(None, description="Filter by assigned employee ID"),
 ):
     params = {}
     if page is not None:
@@ -18,7 +20,11 @@ async def list_jobs(
     if page_size is not None:
         params["page_size"] = page_size
     if work_status is not None:
-        params["work_status"] = work_status
+        params["work_status[]"] = work_status
+    if customer_id is not None:
+        params["customer_id"] = customer_id
+    if employee_id is not None:
+        params["employee_ids[]"] = employee_id
     return await hcp_request("GET", "/jobs", params=params or None)
 
 

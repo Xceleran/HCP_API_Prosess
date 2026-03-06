@@ -37,6 +37,61 @@ uvicorn app.main:app --reload --port 8000
 
 ---
 
+## Query Parameters Usage Guide
+
+Most list endpoints support pagination and some support search/filtering. Here's how to use them:
+
+### Pagination
+All list endpoints support `page` and `page_size`:
+```
+GET /customers?page=1&page_size=20
+GET /jobs?page=2&page_size=50
+```
+
+### Search with `q` parameter
+The `q` parameter performs a text search across relevant fields (name, email, phone, address, etc.):
+```
+# Search customers by name
+GET /customers?q=Gary
+
+# Search customers by email
+GET /customers?q=gmail.com
+
+# Search customers by phone
+GET /customers?q=6105063947
+
+# Search tags by name
+GET /tags?q=priority
+
+# Combine search with pagination
+GET /customers?q=Gary&page=1&page_size=5
+```
+
+### Filtering
+Some endpoints have specific filter parameters:
+```
+# Filter jobs by work status
+GET /jobs?work_status=scheduled
+GET /jobs?work_status=complete
+
+# Filter jobs by customer
+GET /jobs?customer_id=cus_xxx
+
+# Filter jobs by assigned employee
+GET /jobs?employee_id=pro_xxx
+
+# Filter pricebook items by kind
+GET /pricebook/items?kind=service
+
+# Get checklists for a specific job (required)
+GET /checklists?job_id=job_xxx
+
+# Get checklists for a specific estimate (required)
+GET /checklists?estimate_id=est_xxx
+```
+
+---
+
 ## API Endpoints Reference
 
 ### Health Check
@@ -164,7 +219,9 @@ Returns: Created address object.
 Query params:
 - `page` (int, optional) - Page number
 - `page_size` (int, optional) - Results per page
-- `work_status` (string, optional) - Filter: `scheduled`, `in_progress`, `complete`, `needs_scheduling`, etc.
+- `work_status` (string, optional) - Filter: `scheduled`, `in progress`, `complete`, `needs scheduling`, `unfinished`
+- `customer_id` (string, optional) - Filter by customer ID
+- `employee_id` (string, optional) - Filter by assigned employee ID
 
 Returns:
 ```json
@@ -602,6 +659,8 @@ Returns:
 
 ### Schedule Windows
 
+> **Note:** This endpoint may not be available on all HCP plans.
+
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/schedule_windows` | List business hours / bookable schedule windows |
@@ -609,6 +668,182 @@ Returns:
 **GET /schedule_windows** - List Schedule Windows
 
 Returns: Array of schedule window objects defining available booking times.
+
+---
+
+### Tags (Standalone)
+
+Manage tag definitions for your organization. These are the master tag records that can then be applied to jobs, customers, etc.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/tags` | List/search all tags |
+| POST | `/tags` | Create a new tag definition |
+| PUT | `/tags/{tag_id}` | Update a tag definition |
+
+**GET /tags** - List Tags
+
+Query params:
+- `page` (int, optional) - Page number
+- `page_size` (int, optional) - Results per page
+- `q` (string, optional) - Search query for tags
+
+Returns: Paginated list of tag objects with id, name, and color.
+
+**POST /tags** - Create Tag
+
+Request body:
+```json
+{
+  "tag": {
+    "name": "VIP Customer",
+    "color": "#ff5733"
+  }
+}
+```
+
+**PUT /tags/{tag_id}** - Update Tag
+
+Request body:
+```json
+{
+  "tag": {
+    "name": "Updated Tag Name",
+    "color": "#33ff57"
+  }
+}
+```
+
+---
+
+### Checklists
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/checklists` | List checklists for a job or estimate |
+
+**GET /checklists** - List Checklists
+
+Requires at least one of `job_id` or `estimate_id`.
+
+Query params:
+- `job_id` (string, required*) - Filter by job ID (e.g., `job_xxx`)
+- `estimate_id` (string, required*) - Filter by estimate ID (e.g., `est_xxx`)
+- `page` (int, optional) - Page number
+- `page_size` (int, optional) - Results per page
+
+*At least one of `job_id` or `estimate_id` must be provided.
+
+Example:
+```
+GET /checklists?job_id=job_ca80528363094765ad7ef1d3b4758a25
+```
+
+Returns:
+```json
+{
+  "page": 1,
+  "page_size": 10,
+  "total_pages": 1,
+  "total_items": 1,
+  "checklists": [
+    {
+      "id": "chl_xxx",
+      "title": "Post-Job Checklist",
+      "job_uuid": "job_xxx",
+      "estimate_uuid": null,
+      "sections": [
+        {
+          "title": "",
+          "order_index": 1,
+          "items": [
+            {
+              "type": "checkbox",
+              "title": "Did you complete the job as per estimate?",
+              "required": true,
+              "value": false
+            },
+            {
+              "type": "text",
+              "title": "Please enter any notes",
+              "required": false,
+              "value": null
+            },
+            {
+              "type": "pass_flag_fail",
+              "title": "Leave brochure at location",
+              "required": true,
+              "value": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+### Pricebook
+
+> **Note:** The Pricebook API is primarily for third-party partners. It may return 404 if not enabled for your account.
+
+Manage your pricebook catalog — categories and items (services & materials).
+
+#### Pricebook Categories
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/pricebook/categories` | List all pricebook categories |
+| GET | `/pricebook/categories/{category_id}` | Get a single category |
+| POST | `/pricebook/categories` | Create a new category |
+| PUT | `/pricebook/categories/{category_id}` | Update a category |
+| DELETE | `/pricebook/categories/{category_id}` | Delete a category |
+
+**POST /pricebook/categories** - Create Category
+
+Request body:
+```json
+{
+  "category": {
+    "name": "Plumbing Services"
+  }
+}
+```
+
+#### Pricebook Items
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/pricebook/items` | List all pricebook items |
+| GET | `/pricebook/items/{item_id}` | Get a single item |
+| POST | `/pricebook/items` | Create a new item |
+| PUT | `/pricebook/items/{item_id}` | Update an item |
+| DELETE | `/pricebook/items/{item_id}` | Delete an item |
+
+**GET /pricebook/items** - List Items
+
+Query params:
+- `page` (int, optional) - Page number
+- `page_size` (int, optional) - Results per page
+- `category_id` (string, optional) - Filter by category
+- `kind` (string, optional) - Filter by kind: `service` or `material`
+
+**POST /pricebook/items** - Create Item
+
+Request body:
+```json
+{
+  "item": {
+    "name": "Pipe Repair - 1 hour",
+    "description": "Standard pipe repair labor",
+    "unit_price": 150.00,
+    "kind": "service",
+    "category_id": "cat_xxx"
+  }
+}
+```
 
 ---
 
@@ -746,6 +981,9 @@ HCP_DATA_PROCESS/
 │       ├── leads.py           # Leads
 │       ├── employees.py       # Employees
 │       ├── schedule_windows.py # Schedule windows
+│       ├── tags.py            # Standalone tag management
+│       ├── checklists.py      # Checklists
+│       ├── pricebook.py       # Pricebook categories & items
 │       └── webhooks.py        # Webhook receiver & event viewer
 ├── requirements.txt
 ├── .env                       # API key (not committed)
@@ -764,3 +1002,35 @@ For webhooks to work, your server must be publicly accessible. Use a tool like n
 ngrok http 8000
 # Then configure https://xxxx.ngrok.io/webhooks/hcp as your webhook URL in HCP
 ```
+
+---
+
+## Tested Endpoints Status
+
+All GET endpoints were tested against live HCP API:
+
+| Endpoint | Status | Notes |
+|----------|--------|-------|
+| `GET /` | PASS | Health check |
+| `GET /customers` | PASS | 285 customers returned |
+| `GET /customers/{id}` | PASS | Single customer returned |
+| `GET /customers?q=Gary` | PASS | Search works, found 2 matches |
+| `GET /customers/{id}/addresses` | PASS | 1 address returned |
+| `GET /customers/{id}/addresses/{aid}` | PASS | Single address returned |
+| `GET /jobs` | PASS | 33 jobs returned |
+| `GET /jobs/{id}` | PASS | Single job with full details |
+| `GET /jobs?work_status=complete` | PASS | Filter works correctly |
+| `GET /jobs/{id}/appointments` | PASS | Appointments array returned |
+| `GET /jobs/{id}/invoices` | PASS | Invoices array returned |
+| `GET /estimates` | PASS | 0 estimates (none created yet) |
+| `GET /invoices` | PASS | 33 invoices returned |
+| `GET /leads` | PASS | 0 leads (none created yet) |
+| `GET /employees` | PASS | 2 employees returned |
+| `GET /tags` | PASS | 0 tags (none created yet) |
+| `GET /checklists?job_id=xxx` | PASS | 1 checklist with sections/items |
+| `GET /schedule_windows` | FAIL (404) | Not available on this account/plan |
+| `GET /pricebook/categories` | FAIL (404) | Partner-only API, not enabled |
+| `GET /pricebook/items` | FAIL (404) | Partner-only API, not enabled |
+| `POST /webhooks/hcp` | PASS | Receives and stores events |
+| `GET /webhooks/events` | PASS | Lists stored webhook events |
+| `DELETE /webhooks/events` | PASS | Clears stored events |

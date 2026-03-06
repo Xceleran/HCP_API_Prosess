@@ -7,6 +7,9 @@ from app.routers import (
     leads,
     employees,
     schedule_windows,
+    tags,
+    checklists,
+    pricebook,
     webhooks,
 )
 
@@ -23,6 +26,9 @@ app.include_router(invoices.router)
 app.include_router(leads.router)
 app.include_router(employees.router)
 app.include_router(schedule_windows.router)
+app.include_router(tags.router)
+app.include_router(checklists.router)
+app.include_router(pricebook.router)
 app.include_router(webhooks.router)
 
 
